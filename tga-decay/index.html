@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TGA decay screen for macroalgae</title>
+<meta name="claude:search" content="A browser tool that reads thermogravimetric (TGA) runs of dried seaweed tissue and estimates how quickly the tissue will decay. Drop in instrument files to get the mass lost between 300 and 350 °C, a rank against 76 species with TGA data, and a decay rate with its 95% prediction interval, plotted on the calibration.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#dff1f7,#06222e);--card:light-dark(#ffffff,#0c3142);--ink:light-dark(#06222e,#e6f4f9);--mute:light-dark(#3f5e6b,#9fc0cc);--acc:#ff2e7e;--line:light-dark(#b9d6e0,#24495a);--br:#A0692D;--gr:#3C8D5A;--rd:#C1424E}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,48px)}h2{font-size:24px}
+main{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body><main>
+<style>
+.top{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:28px;align-items:start}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:17px;color:var(--mute);max-width:62ch}
+.drop{margin:18px 0;border:2px dashed var(--line);border-radius:12px;padding:20px;background:var(--card);text-align:center}
+.drop.on{border-color:var(--acc)}
+button,label.btn{font:600 15px Inter,sans-serif;min-height:44px;padding:10px 16px;border-radius:10px;border:0;cursor:pointer;background:var(--ink);color:var(--bg);display:inline-flex;align-items:center;gap:8px}
+button.alt{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+button:focus-visible,label.btn:focus-within{outline:3px solid var(--acc);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+.row{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.note{font-size:13px;color:var(--mute)}
+figure{margin:0;background:var(--card);border-radius:14px;padding:14px}
+svg text{font:12px Inter,sans-serif;fill:var(--mute)}
+</style>
+<section class="top">
+<div>
+<h1>Rank seaweed tissue by how long it will persist</h1>
+<p class="lede">Drop in TGA runs of dried, ground macroalgal tissue. The tool reads the mass lost between 300 and 350 °C, which tracked decay in 20 incubated Japanese species, ranks each sample against the 76 species with TGA data, and gives a decay rate with its 95% prediction interval.</p>
+<div class="drop" id="drop">
+<p style="margin:0 0 12px">Rigaku .ASC files, their CSV export, or any table with temperature and mass columns</p>
+<div class="row"><label class="btn" for="files">Choose files<input type="file" id="files" multiple accept=".asc,.ASC,.csv,.txt"></label><button class="alt" id="ex" type="button">Try four example runs</button></div>
+</div>
+<p class="note">Runs must match the calibration: nitrogen, 20 °C min⁻¹, room temperature to 500 °C, 10 to 20 mg of dried, ground thallus. Files are read in your browser and never uploaded.</p>
+</div>
+<figure><svg id="plot" width="100%" height="380" role="img" aria-label="Calibration of decay rate against mass lost between 300 and 350 °C, with your samples"></svg>
+<p class="note" style="margin:6px 4px 0">Circles: incubated species (brown, green, red algae). Line and band: least-squares fit and 95% prediction interval. Diamonds: your samples.</p></figure>
+</section>
+<style>
+.res{margin-top:32px}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line);font-size:15px;white-space:nowrap}
+th{font-weight:600;font-size:13px;color:var(--mute)}
+td.num{font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:13px;background:var(--acc);color:#fff}
+.empty{color:var(--mute);padding:18px}
+</style>
+<section class="res">
+<h2>Your samples</h2>
+<div class="scroll"><table><thead><tr><th class="name">Sample</th><th>Loss 300–350 °C (%)</th><th>Rank among 76 species</th><th>Decay rate k (d⁻¹)</th><th>95% prediction interval</th><th>Half-life (d)</th><th>Checks</th></tr></thead><tbody id="tb"><tr><td colspan="7" class="empty">No runs yet.</td></tr></tbody></table></div>
+<div class="row" style="justify-content:flex-start;margin-top:12px"><button class="alt" id="copy" type="button">Copy results as CSV</button><span class="note" id="msg"></span></div>
+</section>
+<style>.how{margin-top:36px;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:20px}.how div{background:var(--card);border-radius:12px;padding:16px}.how p{margin:.3em 0 0;color:var(--mute);font-size:15px}</style>
+<section class="how">
+<div><h2>What it computes</h2><p>Mass on a 1 °C grid from the heating segment, as % of the mass at 150 °C (dry mass). The band is mass at 300 °C minus mass at 350 °C.</p></div>
+<div><h2>How far to trust it</h2><p>Species that lose more mass in this band decay more slowly, across 20 incubated species. Predicting a left-out species explains 6 to 19% of the variation in log k, so use the result to rank samples and flag persistent taxa, not as an exact rate.</p></div>
+<div><h2>Outside the calibration</h2><p>Calibrated bands span 6.0 to 16.0%. Samples outside that range, calcified tissue (residue above 80%) and runs that stop before 500 °C are flagged.</p></div>
+</section>
+</main>
+<script>
+{
+const DATA={"cal": [{"sp": "Ahnfeltiopsis flabelliformis", "cls": "red", "order": "Gigartinales", "band": 7.226, "log10k": -1.8653}, {"sp": "Caulerpa scalpelliformis", "cls": "green", "order": "Bryopsidales", "band": 7.934, "log10k": -1.3733}, {"sp": "Cladophora wrightiana", "cls": "green", "order": "Cladophorales", "band": 12.422, "log10k": -2.1126}, {"sp": "Codium fragile", "cls": "green", "order": "Bryopsidales", "band": 7.18, "log10k": -1.3689}, {"sp": "Ecklonia cava", "cls": "brown", "order": "Laminariales", "band": 9.879, "log10k": -1.4955}, {"sp": "Gelidium elegans", "cls": "red", "order": "Gelidiales", "band": 15.756, "log10k": -2.2826}, {"sp": "Gracilaria textorii", "cls": "red", "order": "Gracilariales", "band": 8.378, "log10k": -2.2512}, {"sp": "Grateloupia sparsa", "cls": "red", "order": "Halymeniales", "band": 7.204, "log10k": -0.6317}, {"sp": "Martensia jejuensis", "cls": "red", "order": "Ceramiales", "band": 5.986, "log10k": -1.2272}, {"sp": "Meristotheca papulosa", "cls": "red", "order": "Gigartinales", "band": 6.864, "log10k": -1.8323}, {"sp": "Myagropsis myagroides", "cls": "brown", "order": "Fucales", "band": 9.471, "log10k": -2.2566}, {"sp": "Plocamium telfairiae", "cls": "red", "order": "Plocamiales", "band": 7.151, "log10k": -0.9607}, {"sp": "Pterocladiella tenuis", "cls": "red", "order": "Gelidiales", "band": 15.965, "log10k": -1.9556}, {"sp": "Sargassum giganteifolium", "cls": "brown", "order": "Fucales", "band": 9.796, "log10k": -1.9231}, {"sp": "Sargassum horneri", "cls": "brown", "order": "Fucales", "band": 7.907, "log10k": -1.3638}, {"sp": "Sargassum piluliferum", "cls": "brown", "order": "Fucales", "band": 9.451, "log10k": -1.6626}, {"sp": "Sargassum siliquastrum", "cls": "brown", "order": "Fucales", "band": 8.635, "log10k": -1.6901}, {"sp": "Sargassum thunbergii", "cls": "brown", "order": "Fucales", "band": 8.311, "log10k": -1.5776}, {"sp": "Umbraulva japonica", "cls": "green", "order": "Ulvales", "band": 6.221, "log10k": -1.8742}, {"sp": "Undaria pinnatifida", "cls": "brown", "order": "Laminariales", "band": 7.595, "log10k": -1.3393}], "ref": [{"sp": "Ahnfeltiopsis flabelliformis", "cls": "red", "order": "Gigartinales", "band": 7.226}, {"sp": "Asparagopsis taxiformis", "cls": "red", "order": "Bonnemaisoniales", "band": 4.443}, {"sp": "Campylaephora hypnaeoides", "cls": "red", "order": "Ceramiales", "band": 6.477}, {"sp": "Caulerpa scalpelliformis", "cls": "green", "order": "Bryopsidales", "band": 7.934}, {"sp": "Chaetomorpha cf. crassa", "cls": "green", "order": "Cladophorales", "band": 7.826}, {"sp": "Chondracanthus intermedius", "cls": "red", "order": "Gigartinales", "band": 4.798}, {"sp": "Chondracanthus tenellus", "cls": "red", "order": "Gigartinales", "band": 6.083}, {"sp": "Chondrophycus undulatus", "cls": "red", "order": "Ceramiales", "band": 7.32}, {"sp": "Chondrus ocellatus", "cls": "red", "order": "Gigartinales", "band": 5.47}, {"sp": "Chondrus yendoi", "cls": "red", "order": "Gigartinales", "band": 6.731}, {"sp": "Cladophora wrightiana", "cls": "green", "order": "Cladophorales", "band": 12.422}, {"sp": "Codium coactum", "cls": "green", "order": "Bryopsidales", "band": 5.571}, {"sp": "Codium fragile", "cls": "green", "order": "Bryopsidales", "band": 6.736}, {"sp": "Colpomenia sinuosa", "cls": "brown", "order": "Ectocarpales", "band": 7.981}, {"sp": "Dictyopteris pacifica", "cls": "brown", "order": "Dictyotales", "band": 9.637}, {"sp": "Dictyopteris prolifera", "cls": "brown", "order": "Dictyotales", "band": 9.746}, {"sp": "Dictyopteris undulata", "cls": "brown", "order": "Dictyotales", "band": 8.957}, {"sp": "Dictyota dichotoma", "cls": "brown", "order": "Dictyotales", "band": 11.286}, {"sp": "Ecklonia cava", "cls": "brown", "order": "Laminariales", "band": 9.879}, {"sp": "Ecklonia radicosa", "cls": "brown", "order": "Laminariales", "band": 9.842}, {"sp": "Ecklonia stolonifera", "cls": "brown", "order": "Laminariales", "band": 13.067}, {"sp": "Fushitsunagia catenata", "cls": "red", "order": "Rhodymeniales", "band": 4.769}, {"sp": "Gelidium elegans", "cls": "red", "order": "Gelidiales", "band": 15.812}, {"sp": "Gloiopeltis furcata", "cls": "red", "order": "Gigartinales", "band": 6.388}, {"sp": "Gloiopeltis sp.", "cls": "red", "order": "Gigartinales", "band": 5.453}, {"sp": "Gloiopeltis tenax", "cls": "red", "order": "Gigartinales", "band": 7.679}, {"sp": "Gracilaria textorii", "cls": "red", "order": "Gracilariales", "band": 8.378}, {"sp": "Grateloupia asiatica", "cls": "red", "order": "Halymeniales", "band": 6.072}, {"sp": "Grateloupia sparsa", "cls": "red", "order": "Halymeniales", "band": 7.204}, {"sp": "Grateloupia turuturu", "cls": "red", "order": "Halymeniales", "band": 5.528}, {"sp": "Hydroclathrus clathratus", "cls": "brown", "order": "Ectocarpales", "band": 8.499}, {"sp": "Hypnea asiatica", "cls": "red", "order": "Gigartinales", "band": 5.314}, {"sp": "Hypnea japonica", "cls": "red", "order": "Gigartinales", "band": 7.33}, {"sp": "Laurencia japonensis", "cls": "red", "order": "Ceramiales", "band": 4.733}, {"sp": "Laurencia nipponica", "cls": "red", "order": "Ceramiales", "band": 5.593}, {"sp": "Laurencia okamurae", "cls": "red", "order": "Ceramiales", "band": 5.08}, {"sp": "Laurencia sp.", "cls": "red", "order": "Ceramiales", "band": 8.451}, {"sp": "Martensia jejuensis", "cls": "red", "order": "Ceramiales", "band": 5.986}, {"sp": "Meristotheca papulosa", "cls": "red", "order": "Gigartinales", "band": 6.208}, {"sp": "Microdictyon japonicum", "cls": "green", "order": "Cladophorales", "band": 7.606}, {"sp": "Myagropsis myagroides", "cls": "brown", "order": "Fucales", "band": 9.651}, {"sp": "Myelophycus caespitosus", "cls": "brown", "order": "Ectocarpales", "band": 10.237}, {"sp": "Myelophycus simplex", "cls": "brown", "order": "Ectocarpales", "band": 9.634}, {"sp": "Nemacystus decipiens", "cls": "brown", "order": "Ectocarpales", "band": 5.707}, {"sp": "Neodilsea yendoana", "cls": "red", "order": "Gigartinales", "band": 5.532}, {"sp": "Neorhodomela aculeata", "cls": "red", "order": "Ceramiales", "band": 6.112}, {"sp": "Pachymeniopsis lanceolata", "cls": "red", "order": "Halymeniales", "band": 5.418}, {"sp": "Padina arborescens", "cls": "brown", "order": "Dictyotales", "band": 9.352}, {"sp": "Palisada intermedia", "cls": "red", "order": "Ceramiales", "band": 5.226}, {"sp": "Plocamium telfairiae", "cls": "red", "order": "Plocamiales", "band": 7.151}, {"sp": "Pterocladiella tenuis", "cls": "red", "order": "Gelidiales", "band": 15.965}, {"sp": "Ptilota asplenioides", "cls": "red", "order": "Ceramiales", "band": 6.555}, {"sp": "Ptilota filicina", "cls": "red", "order": "Ceramiales", "band": 15.052}, {"sp": "Saccharina japonica", "cls": "brown", "order": "Laminariales", "band": 11.236}, {"sp": "Sargassum alternato-pinnatum", "cls": "brown", "order": "Fucales", "band": 8.386}, {"sp": "Sargassum carpophyllum", "cls": "brown", "order": "Fucales", "band": 8.114}, {"sp": "Sargassum confusum", "cls": "brown", "order": "Fucales", "band": 10.492}, {"sp": "Sargassum fusiforme", "cls": "brown", "order": "Fucales", "band": 7.969}, {"sp": "Sargassum giganteifolium", "cls": "brown", "order": "Fucales", "band": 10.259}, {"sp": "Sargassum hemiphyllum", "cls": "brown", "order": "Fucales", "band": 10.128}, {"sp": "Sargassum horneri", "cls": "brown", "order": "Fucales", "band": 7.907}, {"sp": "Sargassum ilicifolium", "cls": "brown", "order": "Fucales", "band": 9.034}, {"sp": "Sargassum macrocarpum", "cls": "brown", "order": "Fucales", "band": 10.844}, {"sp": "Sargassum muticum", "cls": "brown", "order": "Fucales", "band": 9.25}, {"sp": "Sargassum patens", "cls": "brown", "order": "Fucales", "band": 8.413}, {"sp": "Sargassum piluliferum", "cls": "brown", "order": "Fucales", "band": 9.451}, {"sp": "Sargassum ringgoldianum", "cls": "brown", "order": "Fucales", "band": 10.013}, {"sp": "Sargassum siliquastrum", "cls": "brown", "order": "Fucales", "band": 9.037}, {"sp": "Sargassum thunbergii", "cls": "brown", "order": "Fucales", "band": 8.311}, {"sp": "Sargassum yezoense", "cls": "brown", "order": "Fucales", "band": 9.534}, {"sp": "Symphyocladia latiuscula", "cls": "red", "order": "Ceramiales", "band": 13.286}, {"sp": "Ulva conglobata", "cls": "green", "order": "Ulvales", "band": 3.656}, {"sp": "Ulva sp.", "cls": "green", "order": "Ulvales", "band": 3.665}, {"sp": "Umbraulva japonica", "cls": "green", "order": "Ulvales", "band": 6.221}, {"sp": "Undaria pinnatifida", "cls": "brown", "order": "Laminariales", "band": 8.48}, {"sp": "Zonaria diesingiana", "cls": "brown", "order": "Dictyotales", "band": 6.262}]};
+// Core TGA processing for the browser tool (also testable in node).
+function parseTGA(text, name){
+  const lines=text.split(/\r?\n/);
+  const gd=lines.filter(l=>l.startsWith('#GD'));
+  let T=[],M=[];
+  if(gd.length>20){
+    const delim=gd[0].includes('\t')?'\t':',';
+    let it=2, im=4;
+    const hdr=lines.find(l=>/TG\(mg\)/.test(l));
+    if(hdr){const h=hdr.split(delim); it=h.findIndex(x=>/^Temp/.test(x)); im=h.findIndex(x=>/^TG\(mg\)/.test(x));}
+    for(const l of gd){const f=l.split(delim); const t=parseFloat(f[it]), m=parseFloat(f[im]); if(isFinite(t)&&isFinite(m)){T.push(t);M.push(m);}}
+  } else {
+    const delim=lines[0].includes('\t')?'\t':',';
+    const h=lines[0].split(delim).map(s=>s.replace(/"/g,''));
+    const it=h.findIndex(x=>/temp/i.test(x)), im=h.findIndex(x=>/mass|^TG/i.test(x));
+    if(it<0||im<0) throw new Error('No temperature and mass columns found in '+name);
+    for(const l of lines.slice(1)){const f=l.split(delim); const t=parseFloat(f[it]), m=parseFloat(f[im]); if(isFinite(t)&&isFinite(m)){T.push(t);M.push(m);}}
+  }
+  return {name, T, M};
+}
+function processTGA(run){
+  // heating segment only (temperature at or above running maximum)
+  let mx=-Infinity; const T=[],M=[];
+  for(let i=0;i<run.T.length;i++){ if(run.T[i]>=mx){mx=run.T[i]; T.push(run.T[i]); M.push(run.M[i]);} }
+  const tmax=mx;
+  // average duplicate temperatures, then linear interpolation on a 1 degC grid
+  const interp=(x)=>{ if(x<T[0]||x>tmax+1) return NaN; let lo=0,hi=T.length-1; if(x>=T[hi]) return M[hi];
+    while(hi-lo>1){const mid=(lo+hi)>>1; if(T[mid]<=x) lo=mid; else hi=mid;} const f=(x-T[lo])/((T[hi]-T[lo])||1); return M[lo]+f*(M[hi]-M[lo]); };
+  const m150=interp(150); const pct=t=>100*interp(t)/m150;
+  const band=pct(300)-pct(350);
+  const grid=[]; for(let t=55;t<=500;t++) grid.push([t,pct(t)]);
+  const flags=[]; if(tmax<495) flags.push('run ended before 500 °C');
+  if(pct(500)>80) flags.push('residue above 80% (calcified)');
+  return {name:run.name, band, residue500:pct(500), tmax, curve:grid, flags};
+}
+function tquant975(df){ // two-sided 95% t quantile via bisection on the t CDF (regularized incomplete beta)
+  const lgamma=z=>{const g=7,c=[0.99999999999980993,676.5203681218851,-1259.1392167224028,771.32342877765313,-176.61502916214059,12.507343278686905,-0.13857109526572012,9.9843695780195716e-6,1.5056327351493116e-7];
+    if(z<0.5) return Math.log(Math.PI/Math.sin(Math.PI*z))-lgamma(1-z); z-=1; let x=c[0]; for(let i=1;i<g+2;i++) x+=c[i]/(z+i); const t=z+g+0.5; return 0.5*Math.log(2*Math.PI)+(z+0.5)*Math.log(t)-t+Math.log(x);};
+  const betacf=(a,b,x)=>{let qab=a+b,qap=a+1,qam=a-1,c=1,d=1-qab*x/qap; d=1/d; let h=d;
+    for(let m=1;m<200;m++){const m2=2*m; let aa=m*(b-m)*x/((qam+m2)*(a+m2)); d=1+aa*d; c=1+aa/c; d=1/d; h*=d*c; aa=-(a+m)*(qab+m)*x/((a+m2)*(qap+m2)); d=1+aa*d; c=1+aa/c; d=1/d; const del=d*c; h*=del; if(Math.abs(del-1)<1e-12) break;} return h;};
+  const ibeta=(a,b,x)=>{ if(x<=0) return 0; if(x>=1) return 1; const bt=Math.exp(lgamma(a+b)-lgamma(a)-lgamma(b)+a*Math.log(x)+b*Math.log(1-x));
+    return x<(a+1)/(a+b+2)? bt*betacf(a,b,x)/a : 1-bt*betacf(b,a,1-x)/b; };
+  const cdf=t=>1-0.5*ibeta(df/2,0.5,df/(df+t*t));
+  let lo=0,hi=20; for(let i=0;i<100;i++){const mid=(lo+hi)/2; if(cdf(mid)<0.975) lo=mid; else hi=mid;} return (lo+hi)/2;
+}
+function calibrate(cal){ // OLS of log10 k on band, with prediction interval
+  const n=cal.length, xb=cal.reduce((s,r)=>s+r.band,0)/n, yb=cal.reduce((s,r)=>s+r.log10k,0)/n;
+  let sxx=0,sxy=0; for(const r of cal){sxx+=(r.band-xb)**2; sxy+=(r.band-xb)*(r.log10k-yb);}
+  const b=sxy/sxx, a=yb-b*xb; let sse=0; for(const r of cal) sse+=(r.log10k-a-b*r.band)**2;
+  const s=Math.sqrt(sse/(n-2)), tq=tquant975(n-2), lo=Math.min(...cal.map(r=>r.band)), hi=Math.max(...cal.map(r=>r.band));
+  return {a,b,s,n,xb,sxx,tq,lo,hi, predict(x){const y=a+b*x, se=s*Math.sqrt(1+1/n+(x-xb)**2/sxx);
+    return {k:10**y, klo:10**(y-tq*se), khi:10**(y+tq*se), half:Math.log(2)/10**y, outside:x<lo||x>hi};}};
+}
+
+
+const fit=calibrate(DATA.cal);
+const refB=DATA.ref.map(r=>r.band).sort((a,b)=>a-b);
+const col={brown:'var(--br)',green:'var(--gr)',red:'var(--rd)'};
+let rows=[];
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sig=(x,n=2)=>Number(x.toPrecision(n));
+const ord=n=>n+(n%100>=11&&n%100<=13?'th':['th','st','nd','rd'][n%10]||'th');
+function rank(b){const below=refB.filter(v=>v<b).length;return Math.round(100*below/refB.length);}
+function draw(){
+  const svg=document.getElementById('plot'),W=svg.clientWidth||600,H=380,m={l:56,r:16,t:14,b:44};
+  const xs=[...DATA.cal.map(r=>r.band),...rows.map(r=>r.band)].filter(isFinite);
+  const x0=Math.min(4,...xs)-0.5,x1=Math.max(17,...xs)+0.5,y0=-3,y1=0;
+  const X=v=>m.l+(v-x0)/(x1-x0)*(W-m.l-m.r),Y=v=>m.t+(y1-v)/(y1-y0)*(H-m.t-m.b);
+  let g='';
+  const pts=[];for(let i=0;i<=60;i++){const b=x0+i*(x1-x0)/60,p=fit.predict(b);pts.push([b,Math.log10(p.k),Math.log10(p.klo),Math.log10(p.khi)]);}
+  g+=`<path d="M${pts.map(p=>X(p[0])+','+Y(Math.min(y1,Math.max(y0,p[3])))).join('L')}L${pts.slice().reverse().map(p=>X(p[0])+','+Y(Math.min(y1,Math.max(y0,p[2])))).join('L')}Z" fill="var(--line)" opacity=".55"/>`;
+  g+=`<path d="M${pts.map(p=>X(p[0])+','+Y(p[1])).join('L')}" fill="none" stroke="var(--ink)" stroke-dasharray="5 4"/>`;
+  for(const v of [-3,-2,-1,0]) g+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)" opacity=".5"/><text x="${m.l-8}" y="${Y(v)+4}" text-anchor="end">${['0.001','0.01','0.1','1'][v+3]}</text>`;
+  for(let b=Math.ceil(x0/2)*2;b<=x1;b+=2) g+=`<text x="${X(b)}" y="${H-m.b+18}" text-anchor="middle">${b}</text>`;
+  g+=`<text x="${(m.l+W-m.r)/2}" y="${H-6}" text-anchor="middle">Mass lost 300–350 °C (% of dry mass)</text><text transform="translate(14 ${(m.t+H-m.b)/2}) rotate(-90)" text-anchor="middle">Decay rate k (d⁻¹)</text>`;
+  for(const r of DATA.cal) g+=`<circle cx="${X(r.band)}" cy="${Y(r.log10k)}" r="5.5" fill="${col[r.cls]}" stroke="var(--card)" stroke-width="1.2"><title>${esc(r.sp)}</title></circle>`;
+  for(const r of rows){if(!isFinite(r.band))continue;const p=fit.predict(r.band),cx=X(r.band),cy=Y(Math.max(y0,Math.log10(p.k)));
+    g+=`<path d="M${cx},${cy-8}L${cx+8},${cy}L${cx},${cy+8}L${cx-8},${cy}Z" fill="var(--acc)" stroke="var(--card)" stroke-width="1.2"/><text x="${cx+11}" y="${cy-8}" style="fill:var(--ink)">${esc(r.name)}</text>`;}
+  svg.innerHTML=g;
+}
+function render(){
+  const tb=document.getElementById('tb');
+  if(!rows.length){tb.innerHTML='<tr><td colspan="7" class="empty">No runs yet.</td></tr>';draw();return;}
+  tb.innerHTML=rows.map(r=>{ if(!isFinite(r.band)) return `<tr><td class="name">${esc(r.name)}</td><td colspan="6">${esc(r.error||'Could not read this run')}</td></tr>`;
+    const p=fit.predict(r.band),fl=[...r.flags,...(p.outside?['outside calibrated band range']:[])];
+    return `<tr><td class="name">${esc(r.name)}</td><td class="num">${r.band.toFixed(2)}</td><td class="num">${ord(rank(r.band))} percentile${rank(r.band)>=75?' <span class="tag">persistent</span>':''}</td><td class="num">${sig(p.k)}</td><td class="num">${sig(p.klo)} to ${sig(p.khi)}</td><td class="num">${Math.round(p.half)}</td><td>${esc(fl.join('; '))}</td></tr>`;}).join('');
+  draw();
+}
+async function readFiles(list){
+  for(const f of list){try{const buf=await f.arrayBuffer();const txt=new TextDecoder('latin1').decode(buf);rows.push(processTGA(parseTGA(txt,f.name)));}
+    catch(e){rows.push({name:f.name,band:NaN,error:e.message});}}
+  render();
+}
+document.getElementById('files').addEventListener('change',e=>readFiles([...e.target.files]));
+const dz=document.getElementById('drop');
+dz.addEventListener('dragover',e=>{e.preventDefault();dz.classList.add('on')});dz.addEventListener('dragleave',()=>dz.classList.remove('on'));
+dz.addEventListener('drop',e=>{e.preventDefault();dz.classList.remove('on');readFiles([...e.dataTransfer.files]);});
+document.getElementById('ex').addEventListener('click',async()=>{
+  const names=['AKM2.ASC','AYA1.ASC.csv','ENM1-TO_data.csv','KURO1.ASC.csv'];const out=[];
+  for(const n of names){try{const r=await fetch('example_data/'+encodeURIComponent(n));const b=await r.blob();out.push(new File([b],n));}catch(e){document.getElementById('msg').textContent='Example files could not be loaded.';}}
+  readFiles(out);
+});
+document.getElementById('copy').addEventListener('click',async()=>{
+  const lines=['sample,loss_300_350_pct,percentile_in_survey,k_per_day,k_lower95,k_upper95,half_life_days,checks'];
+  for(const r of rows){if(!isFinite(r.band))continue;const p=fit.predict(r.band);lines.push([r.name,r.band.toFixed(3),rank(r.band),p.k.toPrecision(3),p.klo.toPrecision(3),p.khi.toPrecision(3),Math.round(p.half),'"'+[...r.flags,...(p.outside?['outside calibration']:[])].join('; ')+'"'].join(','));}
+  try{await navigator.clipboard.writeText(lines.join('\n'));document.getElementById('msg').textContent='Copied.';}catch(e){document.getElementById('msg').textContent='Copy was blocked by the browser.';}
+});
+const ro=new ResizeObserver(draw);ro.observe(document.getElementById('plot'));
+render();
+}
+</script></body></html>
